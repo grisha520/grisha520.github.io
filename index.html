@@ -512,6 +512,22 @@ function persist() {
   }).catch(e => toast('Не удалось сохранить: ' + (e && e.message || e), true));
   return saving;
 }
+// Older plans tracked exchange gold in the general gold goal. Keep holdings
+// and their operation history separate when the plan specifies the MOEX instrument.
+function linkExchangeGold(state) {
+  const ticker = 'GLDRUB_TOM';
+  const goal = state.goals.find(g => typeof g.name === 'string' && g.name.includes(ticker));
+  if (!goal) return;
+  let asset = state.assets.find(a => a.name === ticker && a.kind === 'metal');
+  if (!asset) {
+    const physical = state.assets.find(a => a.id === 'gold');
+    asset = { id: state.assets.some(a => a.id === 'gldrub_tom') ? uid() : 'gldrub_tom',
+      name: ticker, short: ticker, ticker, type: 'драгметаллы', kind: 'metal', unit: 'г', lot: 1,
+      color: physical?.color || '#c39736', risks: { ...physical?.risks } };
+    state.assets.push(asset);
+  }
+  goal.assets = [asset.id];
+}
 function normalize(st) {
   st = st || {};
   const o = {
@@ -530,6 +546,7 @@ function normalize(st) {
     strategy: st.strategy || null,
     meta: Object.assign({ createdAt: new Date().toISOString() }, st.meta || {})
   };
+  linkExchangeGold(o);
   o.assets.forEach((a, i) => { a.risks = a.risks || {}; if (!a.color) a.color = PALETTE[i % PALETTE.length]; });
   return o;
 }
@@ -1954,6 +1971,7 @@ const H = {
         if (current && typeof n.md === 'string') current.md = n.md;
       }
     }
+    linkExchangeGold(s);
     if (o.strategy) { s.strategy = o.strategy; s.months = s.months.filter(m => m.done).concat(mine.filter(m => !s.months.some(x => x.done && x.date === m.date))); } if (o.riskLegend) s.riskLegend = o.riskLegend; if (o.settings && o.settings.capitalGoal) s.settings.capitalGoal = o.settings.capitalGoal; }); closeSheet(); toast('Заметки и план обновлены'); },
   seedall: () => { const o = sheetRoot()._seed, keep = S.sync; S = normalize(o); if (!S.sync) S.sync = keep; persist(); closeSheet(); render(); toast('Данные заменены'); scheduleSync(); },
   sync: () => openSync(),
