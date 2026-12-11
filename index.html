@@ -638,7 +638,10 @@ function forecast(goals) {
     steps.forEach((x, i) => {
       if (left <= 0 || F.end[i]) return;
       let a = Math.min(x.cap - val[x.goal], left);
-      if (x.share) a = Math.min(a, Math.round(free * x.share));
+      if (x.share && (!x.pairedGoal || val[x.pairedGoal] < G[x.pairedGoal]?.target - 0.5)) {
+        const base = x.pairedGoal ? left : free;
+        a = Math.min(a, Math.round(base * x.share));
+      }
       if (!(a > 0)) return;
       a = Math.round(a); val[x.goal] += a; left -= a;
       const e = alloc.find(z => z.goal === x.goal); if (e) e.amount += a; else alloc.push({ goal: x.goal, label: goalShort(G[x.goal]), amount: a });
@@ -1520,7 +1523,7 @@ function openOp(type, ctx = {}) {
       <div class="two">${numF('qty', 'Количество (юани, доллары, граммы…)', op && op.qty)}${numF('price', 'Цена за единицу, ₽', op ? op.price : cur && cur.price)}</div>
       ${numF('fee', 'Комиссия / наценка, ₽', op ? op.fee : 0)}
       ${selectF('source', 'Списать рубли с', moneyAccounts(), op ? (op.source || '') : defCash())}
-      <div class="note-hint">Для монеты: количество — граммы золота (7,78), цена — стоимость монеты ÷ 7,78. Или количество 1 и цена монеты целиком, если в активе единица «шт».</div>
+      <div class="note-hint">Для биржевого золота: количество — купленные граммы, цена — рубли за грамм. Для монеты укажи вес и цену за грамм. Или количество 1 и цена монеты целиком, если в активе единица «шт».</div>
       ${noteF(op && op.note)}`;
   } else if (t === 'sell') {
     const list = S.assets.filter(isPriced);
@@ -1945,6 +1948,12 @@ const H = {
   },
   seedplan: () => { const o = sheetRoot()._seed; commit(s => { const mine = s.months.filter(m => m.done && m.auto);
     ['notes','months','baskets','timeline','phases','rules','goals'].forEach(k => { if (Array.isArray(o[k])) s[k] = o[k]; });
+    if (Array.isArray(o.noteUpdates)) {
+      for (const n of o.noteUpdates) {
+        const current = s.notes.find(x => x.id === n.id && x.title === n.title);
+        if (current && typeof n.md === 'string') current.md = n.md;
+      }
+    }
     if (o.strategy) { s.strategy = o.strategy; s.months = s.months.filter(m => m.done).concat(mine.filter(m => !s.months.some(x => x.done && x.date === m.date))); } if (o.riskLegend) s.riskLegend = o.riskLegend; if (o.settings && o.settings.capitalGoal) s.settings.capitalGoal = o.settings.capitalGoal; }); closeSheet(); toast('Заметки и план обновлены'); },
   seedall: () => { const o = sheetRoot()._seed, keep = S.sync; S = normalize(o); if (!S.sync) S.sync = keep; persist(); closeSheet(); render(); toast('Данные заменены'); scheduleSync(); },
   sync: () => openSync(),
