@@ -1807,6 +1807,23 @@ function openCsvWarn() {
 /* ---------- импорт ---------- */
 async function handleImport(text) {
   let obj; try { obj = JSON.parse(text); } catch (e) { return toast('Это не файл ФинПлана (ошибка JSON)', true); }
+  if (obj && obj.format === 'finplan-stock-targets') {
+    if (!S) return toast('Войди в приложение и снова выбери файл', true);
+    const stocks = S.assets.filter(a => a.kind === 'stock');
+    const weights = obj.weights;
+    if (!weights || typeof weights !== 'object' || Array.isArray(weights) ||
+        Object.keys(weights).length !== stocks.length ||
+        !stocks.every(a => Object.hasOwn(weights, a.id) && Number.isFinite(weights[a.id]) && weights[a.id] >= 0) ||
+        Math.abs(stocks.reduce((total, a) => total + weights[a.id], 0) - 100) > 0.00001)
+      return toast('Проверь состав акций и сумму весов (100%)', true);
+    const notes = obj.notes || [];
+    if (!Array.isArray(notes) || !notes.every(n => n && typeof n.md === 'string' && S.notes.some(x => x.id === n.id && x.title === n.title)))
+      return toast('Список заметок в файле отличается от приложения', true);
+    openSheet('Обновить веса акций', stocks.map(a => '<div>' + esc(a.name) + ': ' + esc(String(a.target)) + '% → ' + weights[a.id] + '%</div>').join('') +
+      '<p>Заметок для обновления: ' + notes.length + '</p><button class="btn big" data-act="applyweights">Применить веса и заметки</button>');
+    sheetRoot()._weights = { weights, notes };
+    return;
+  }
   if (obj && obj.format === 'finplan-sync') {
     if (!S) return toast('Сначала войди в приложение, потом загрузи файл синхронизации', true);
     if (!/^https:\/\/script\.google\.com\//.test(obj.url || '') || !obj.token) return toast('В файле нет адреса скрипта или ключа', true);
@@ -1917,6 +1934,15 @@ const H = {
   cancelsetup: () => { PENDING = null; render(); },
   create: () => doCreate(),
   unlock: () => doUnlock(),
+  applyweights: () => {
+    const { weights, notes } = sheetRoot()._weights;
+    commit(s => {
+      for (const asset of s.assets) if (asset.kind === 'stock') asset.target = weights[asset.id];
+      for (const note of notes) s.notes.find(x => x.id === note.id).md = note.md;
+    });
+    closeSheet();
+    toast('Веса и заметки обновлены');
+  },
   seedplan: () => { const o = sheetRoot()._seed; commit(s => { const mine = s.months.filter(m => m.done && m.auto);
     ['notes','months','baskets','timeline','phases','rules','goals'].forEach(k => { if (Array.isArray(o[k])) s[k] = o[k]; });
     if (o.strategy) { s.strategy = o.strategy; s.months = s.months.filter(m => m.done).concat(mine.filter(m => !s.months.some(x => x.done && x.date === m.date))); } if (o.riskLegend) s.riskLegend = o.riskLegend; if (o.settings && o.settings.capitalGoal) s.settings.capitalGoal = o.settings.capitalGoal; }); closeSheet(); toast('Заметки и план обновлены'); },
