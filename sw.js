@@ -1,6 +1,6 @@
 // ФинПлан — кэш приложения для работы без интернета.
 // Данные пользователя сюда не попадают: кэшируются только файлы самого приложения.
-const CACHE = 'finplan-v3';
+const CACHE = 'finplan-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -15,7 +15,7 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
-  // Только свои файлы: запросы к Мосбирже идут мимо кэша.
+  // Только свои файлы: запросы к Google и Мосбирже идут мимо кэша.
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   const save = res => { if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; };
   if (req.mode === 'navigate') {
