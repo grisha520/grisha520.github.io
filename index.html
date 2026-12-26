@@ -629,6 +629,7 @@ function nextMonth(C) {
    Если в данных есть стратегия (порядок целей и правила), будущие шаги не хранятся, а каждый раз
    считаются заново от фактических остатков: любое пополнение или покупка сразу сдвигает план и сроки целей.
    Стратегия: шаги по порядку; шаг активен, пока цель не набрала свою планку (upTo или цель целиком);
+   from — первая допустимая дата шага (ГГГГ-ММ-ДД), остальные шаги до неё работают как обычно;
    share — какую долю месячного взноса шаг может забрать (остаток идёт следующим шагам). */
 const isoD = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const payDate = (y, m, day) => new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()));
@@ -653,7 +654,7 @@ function forecast(goals) {
     const date = isoD(payDate(y, mo + k, day));
     let left = free; const alloc = [], ms = [];
     steps.forEach((x, i) => {
-      if (left <= 0 || F.end[i]) return;
+      if (left <= 0 || F.end[i] || (x.from && date < x.from)) return;
       let a = Math.min(x.cap - val[x.goal], left);
       if (x.share && (!x.pairedGoal || val[x.pairedGoal] < G[x.pairedGoal]?.target - 0.5)) {
         const base = x.pairedGoal ? left : free;
@@ -1866,9 +1867,15 @@ async function handleImport(text) {
       <button class="btn big" data-act="restorevault" id="rvbtn">Восстановить</button>`);
     sheetRoot()._vault = obj; return;
   }
-  openSheet('Загрузить данные', `<p class="muted" style="margin-top:0">В файле: ${(obj.assets || []).length} активов, ${(obj.ops || []).length} операций, ${(obj.notes || []).length} заметок, ${(obj.months || []).length} шагов плана.</p>
+  const planOnly = obj.strategy && Array.isArray(obj.goals) && !obj.assets?.length && !obj.ops?.length;
+  const noteCount = [obj.notes, obj.noteUpdates].reduce((n, items) => n + (Array.isArray(items) ? items.length : 0), 0);
+  const preview = planOnly
+    ? (Number.isFinite(obj.settings?.capitalGoal) ? 'Основная цель — <b>' + rub(obj.settings.capitalGoal) + '</b><br>' : '') +
+      'Целей: ' + obj.goals.length + ' · Обновлений заметок: ' + noteCount
+    : `В файле: ${(obj.assets || []).length} активов, ${(obj.ops || []).length} операций, ${(obj.notes || []).length} заметок, ${(obj.months || []).length} шагов плана.`;
+  openSheet('Загрузить данные', `<p class="muted" style="margin-top:0">${preview}</p>
     <button class="btn big" data-act="seedplan">Обновить только заметки и план</button>
-    <div class="note-hint" style="margin-top:6px">Твои операции, цены и настройки сохранятся. Подходит, когда план в Obsidian поменялся.</div>
+    <div class="note-hint" style="margin-top:6px">Операции, цены и параметры синхронизации сохранятся. Цели и заметки обновятся по файлу.</div>
     ${(obj.assets || []).length ? `<button class="btn danger big" data-act="seedall">Заменить всё</button>
     <div class="note-hint" style="margin-top:6px">Операции, введённые в приложении, пропадут.</div>` : ''}`);
   sheetRoot()._seed = obj;
