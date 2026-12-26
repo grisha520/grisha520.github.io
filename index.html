@@ -1229,7 +1229,7 @@ function viewMore(C) {
       <button class="li" data-act="settings"><span class="ico">⚙️</span><span>Настройки<span class="sub">инфляция, цели, зарплата, комиссия</span></span><span class="chev">${ICON.chev}</span></button>
       <button class="li" data-act="sync"><span class="ico">🔄</span><span>Синхронизация с Google<span class="sub">${esc(syncStatus())}</span></span><span class="chev">${ICON.chev}</span></button>
       <button class="li" data-act="export"><span class="ico">💾</span><span>Резервная копия<span class="sub">зашифрованный файл — сохрани в «Файлы»</span></span><span class="chev">${ICON.chev}</span></button>
-      <button class="li" data-act="import"><span class="ico">📥</span><span>Загрузить файл<span class="sub">резервная копия или данные из Obsidian</span></span><span class="chev">${ICON.chev}</span></button>
+      <button class="li" data-act="import"><span class="ico">📥</span><span>Загрузить файл<span class="sub">план с датами или резервная копия · v3</span></span><span class="chev">${ICON.chev}</span></button>
       <button class="li" data-act="csv"><span class="ico">📄</span><span>Экспорт в CSV<span class="sub">для Excel — без шифрования</span></span><span class="chev">${ICON.chev}</span></button>
     </div>
     <div class="lst-h">Безопасность</div>
@@ -2093,7 +2093,7 @@ if (!window.crypto || !crypto.subtle) {
 } else {
   applyTheme(currentTheme(), false);
   render();
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
 </script>
 </body>
